@@ -1,0 +1,57 @@
+# Git and CI/CD
+.git
+.github
+.gitignore
+
+# Environment variables
+**/.env
+**/.env.*
+
+# Credentials and secrets
+**/.aws
+**/secrets
+**/credentials
+**/*.pem
+**/*.key
+**/*.p8
+**/*service-account*.json
+
+# Infrastructure
+infra/
+
+# Python
+**/__pycache__
+**/*.pyc
+**/.venv
+**/venv
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+
+# Airflow
+airflow/logs/
+airflow/airflow.db
+airflow/airflow.cfg
+
+# dbt
+dbt/**/target
+dbt/**/logs
+dbt/**/dbt_packages
+dbt/**/profiles.yml
+dbt/**/.user.yml
+
+# Local datasets
+data/
+raw/
+**/*.parquet
+
+# Development tools
+.vscode/
+.idea/
+**/.DS_Store
+
+# Documentation
+docs/
+
+# Logs
+**/*.log

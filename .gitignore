@@ -221,3 +221,49 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# Environment configuration
+.env.*
+!.env.example
+
+# Cloud credentials and private keys
+.aws/
+secrets/
+credentials/
+*.pem
+*.key
+*.p8
+*service-account*.json
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
+crash.*.log
+
+# Airflow
+airflow/logs/
+airflow/airflow.cfg
+airflow/airflow.db
+airflow/webserver_config.py
+
+# dbt
+dbt/**/dbt_packages/
+dbt/**/logs/
+dbt/**/profiles.yml
+dbt/**/.user.yml
+
+# Local datasets
+/data/
+/raw/
+*.parquet
+
+# Development environment
+.vscode/
+.idea/
+.DS_Store
