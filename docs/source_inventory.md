@@ -1,183 +1,112 @@
 # Source inventory
 
-## S3
+## AWS S3
 
-Source bucket: `s3://cde-capstone-project/cdebite/` (eu-central-1)
-
-Both datasets are Snappy-compressed Parquet files partitioned by
-year, month and day. The current extract covers October 2026.
+- Bucket: `s3://cde-capstone-project/cdebite/`
+- Region: `eu-central-1`
+- Format: Parquet (Snappy)
+- Partitioning: `year=YYYY/month=MM/day=DD`
+- Coverage: October 2026
 
 | Dataset | Files | Rows | Columns | Size |
 |---|---:|---:|---:|---:|
 | app_events | 31 | 77,490 | 13 | 6.42 MiB |
 | driver_gps_pings | 31 | 80,073 | 12 | 7.13 MiB |
 
-File counts and sizes match the S3 listings. Row counts are from
-the Parquet footers. No schema differences across files within
-either dataset.
+### Ingestion
 
-### Partition structure
+Copy the original Parquet files into the raw bucket.
+Check object metadata against the file registry on each run
+to identify new or modified files, including files added to
+older partitions.
 
-```text
-cdebite/
-├── app_events/
-│   └── year=2026/month=10/day=01/part-000.snappy.parquet
-└── driver_gps_pings/
-    └── year=2026/month=10/day=01/part-000.snappy.parquet
-```
+### Findings
 
-`year`, `month` and `day` aren't in the Parquet files. We'll need
-to extract them from the object key if required downstream.
-
-### app_events
-
-One row per recorded application event. Expected key is `event_id`.
-
-| Column | Type |
-|---|---|
-| event_id | large_string |
-| session_id | large_string |
-| user_id | large_string |
-| order_id | large_string |
-| restaurant_id | large_string |
-| event_name | large_string |
-| event_timestamp | timestamp[us, tz=UTC] |
-| ingested_at | timestamp[us, tz=UTC] |
-| promo_code | large_string |
-| device_platform | large_string |
-| app_version | large_string |
-| city | large_string |
-| event_properties | large_string |
-
-The spec describes `event_properties` as nested JSON, but it
-comes through as a string. Need to check how consistently it's
-formatted before parsing it in dbt.
-
-### driver_gps_pings
-
-One row per GPS ping. Expected key is `ping_id`.
-
-| Column | Type |
-|---|---|
-| ping_id | large_string |
-| courier_id | large_string |
-| order_id | large_string |
-| ping_timestamp | timestamp[us, tz=UTC] |
-| received_at | timestamp[us, tz=UTC] |
-| latitude | double |
-| longitude | double |
-| speed_kmh | double |
-| heading_deg | double |
-| accuracy_m | double |
-| courier_status | large_string |
-| battery_pct | int64 |
-
-The spec mentions duplicate GPS retries. Need to check whether
-these share the same `ping_id` and whether the payload changes
-between retries.
-
-### Ingestion notes
-
-Both datasets are already in Parquet, so we can preserve the
-original files in the raw bucket without re-serialising them.
-
-Some October files have a last modified date of 25 November.
-This could be a historical upload. Either way, using the latest
-partition date as a watermark would miss files added to older
-partitions.
-
-Given the current volume, we'll list both prefixes on each run
-and compare object metadata against the file registry before
-transferring anything.
-
-All columns are nullable in the Parquet schema, including the
-expected keys. Actual null rates and uniqueness still need checking.
-
-### Profiling
-
-```bash
-uv run --no-project --with boto3 --with pyarrow scripts/profile_s3.py
-```
-
-Requires the `cde-provider` AWS profile.
+- Both datasets have consistent schemas across all 31 files.
+- All event IDs are unique.
+- `event_properties` contains valid JSON stored as a string.
+- Every recorded session contains an order placement. The
+  extract cannot be used to measure abandonment reliably.
+- GPS data contains 832 additional records with repeated ping IDs.
+- 11 GPS records have a heading of 360 degrees.
+- Courier statuses are limited to `delivering` and `delivered`.
+  Idle time cannot be determined from this dataset alone.
 
 ## PostgreSQL
 
-Tables listed in the source spec. Still to be verified against
-Supabase.
+- Provider: Supabase
+- Database: `postgres`
+- Schema: `cde_capstone_project`
 
-| Table | Primary key | Candidate watermark |
-|---|---|---|
-| users | user_id | updated_at |
-| restaurants | restaurant_id | updated_at |
-| orders | order_id | updated_at |
-| order_items | order_item_id | created_at |
-| payments | payment_id | updated_at |
-| couriers | courier_id | created_at |
+| Table | Rows | Extraction | Watermark |
+|---|---:|---|---|
+| users | 2,000 | Incremental | updated_at |
+| restaurants | 120 | Incremental | updated_at |
+| couriers | 150 | Full snapshot | — |
+| orders | 15,500 | Incremental | updated_at |
+| order_items | 38,754 | Full snapshot | — |
+| payments | 17,327 | Incremental | updated_at |
 
-`order_items` and `couriers` don't have an `updated_at` column.
-Need to confirm whether existing records can change before
-deciding how to load them incrementally.
+### Ingestion
+
+Use `updated_at` with an overlap window for incremental
+extracts. Hard deletes require separate reconciliation.
+
+Extract couriers and order_items in full. Neither table
+has an updated_at column, and both are small enough to
+reload on each run.
 
 
-### Data quality findings
+### Findings
 
-#### App events
+- Orders, order items and payments cover October 2026.
+  Order updates extend into November.
+- Order line totals reconcile with order subtotals across
+  all 15,500 orders.
+- Payments are recorded at the attempt level. 1,827 orders
+  have two payment attempts.
+- All non-cancelled orders have one successful payment.
+  Cancelled orders have failed payments only.
+- Payment amounts match order totals. All payments are in EUR.
+- 30 user accounts are marked as deleted and 83 are suspended.
+  These records remain in the source.
+- 11 restaurants are inactive.
+- No orphaned user, restaurant or courier references were
+  found in orders.
+- Users and couriers contain personal information. Access to
+  these fields should be restricted downstream.
 
-All 77,490 events have unique, populated event IDs.
-All values in `event_properties` are valid JSON.
+## Google Sheets
 
-`order_id` is only populated for `order_placed` events.
-There are 15,500 distinct order IDs across 15,500 order
-placement events.
+## Google Sheets
 
-| Event | Records |
-|---|---:|
-| app_opened | 15,495 |
-| restaurant_viewed | 15,498 |
-| item_added | 15,498 |
-| checkout_started | 15,499 |
-| order_placed | 15,500 |
+Four spreadsheets maintained in Google Drive. Each contains
+a single worksheet named `Sheet1`.
 
-Of the 15,500 sessions, 15,495 contain all five event types.
-Five sessions have an order without an app opening event,
-and one has an order without a checkout event.
+| Dataset | Rows | Columns | Key |
+|---|---:|---:|---|
+| courier_shifts_incentives | 3,472 | 8 | shift_id |
+| marketing_campaigns_promos | 5 | 9 | campaign_promo_id |
+| restaurant_commission_contracts | 240 | 7 | contract_id |
+| support_refunds_disputes | 662 | 6 | ticket_id |
 
-Every session contains an order placement. Confirm whether
-the source export includes non-converting sessions before
-using it for conversion or abandonment reporting.
+### Ingestion
 
-#### Driver GPS pings
+Extract all four spreadsheets as full snapshots on each run.
+None has a reliable row-level update timestamp.
 
-80,073 records contain 79,241 distinct ping IDs.
+Dates and timestamps are returned as Google Sheets serial
+numbers when reading unformatted values.
 
-832 ping IDs occur twice with identical payloads and different
-receipt timestamps. These appear to be transmission retries.
-No conflicting payloads were found.
+### Findings
 
-Retain the earliest received observation per ping ID in Silver.
-Preserve all source records in Bronze.
-
-11 records have a heading of 360 degrees. Normalise these
-to 0 degrees in Silver.
-
-No invalid coordinate ranges, negative speeds or out-of-range
-battery percentages were found.
-
-The only observed courier statuses are `delivering` and
-`delivered`. GPS data alone cannot establish idle time
-or shift availability.
-
-#### Source latency
-
-| Metric | App events | GPS pings |
-|---|---:|---:|
-| Average | 15.52s | 4.59s |
-| Median | 16s | 5s |
-| P95 | 29s | 8s |
-| Maximum | 30s | 12s |
-
-No negative receipt latencies were observed.
-
-These figures measure the time between event creation and
-source receipt. S3 file arrival latency is measured separately.
+- All four datasets have unique, populated primary identifiers.
+- No overlapping shifts were found across the 150 couriers.
+- Promo codes use mixed capitalisation. Discounts can be
+  percentage-based or fixed amounts.
+- Each restaurant has two consecutive commission contracts.
+  Commission rates range from 12.5% to 28%.
+- Orders must be matched to the contract effective on the
+  order date.
+- Of the 662 support tickets, 336 are approved and 326
+  are pending. Each references a distinct order.
