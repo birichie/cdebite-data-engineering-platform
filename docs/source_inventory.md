@@ -78,4 +78,35 @@ reload on each run.
 
 ## Google Sheets
 
-Pending source discovery.
+## Google Sheets
+
+Four spreadsheets maintained in Google Drive. Each contains
+a single worksheet named `Sheet1`.
+
+| Dataset | Rows | Columns | Key |
+|---|---:|---:|---|
+| courier_shifts_incentives | 3,472 | 8 | shift_id |
+| marketing_campaigns_promos | 5 | 9 | campaign_promo_id |
+| restaurant_commission_contracts | 240 | 7 | contract_id |
+| support_refunds_disputes | 662 | 6 | ticket_id |
+
+### Ingestion
+
+Extract all four spreadsheets as full snapshots on each run.
+None has a reliable row-level update timestamp.
+
+Dates and timestamps are returned as Google Sheets serial
+numbers when reading unformatted values.
+
+### Findings
+
+- All four datasets have unique, populated primary identifiers.
+- No overlapping shifts were found across the 150 couriers.
+- Promo codes use mixed capitalisation. Discounts can be
+  percentage-based or fixed amounts.
+- Each restaurant has two consecutive commission contracts.
+  Commission rates range from 12.5% to 28%.
+- Orders must be matched to the contract effective on the
+  order date.
+- Of the 662 support tickets, 336 are approved and 326
+  are pending. Each references a distinct order.
