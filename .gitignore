@@ -267,3 +267,7 @@ dbt/**/.user.yml
 .vscode/
 .idea/
 .DS_Store
+
+
+tfplan
+*.tfplan
