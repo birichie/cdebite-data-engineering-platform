@@ -10,6 +10,7 @@ All commands should be run from the repository root using Bash.
 - AWS CLI v2
 - jq
 - Access to the source S3 bucket and the project's SSM parameters
+- Supabase CA certificate saved at `~/.postgresql/supabase-ca.crt`
 
 ## Build the Airflow image
 

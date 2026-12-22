@@ -49,13 +49,18 @@ older partitions.
 
 ### Ingestion
 
-Use `updated_at` with an overlap window for incremental
-extracts. Hard deletes require separate reconciliation.
+The initial load covers rows with `updated_at` before 22 December 2026
+at 00:00 UTC. Daily loads include the preceding 24 hours as a provisional
+allowance for late updates. Longer delays can still cause missed changes.
+Deduplicate overlapping batches downstream by primary key and update time.
+Hard deletes require separate reconciliation.
 
-Extract couriers and order_items in full. Neither table
-has an updated_at column, and both are small enough to
-reload on each run.
+Couriers and order items have no `updated_at` column. Each run captures
+their current state. The `extract_date` partition identifies the scheduled
+interval, not the time the snapshot was taken.
 
+Retries skip existing keys. Empty incremental windows produce no file
+and are queried again on retry. Empty snapshots still produce a file.
 
 ### Findings
 

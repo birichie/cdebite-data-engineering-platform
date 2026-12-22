@@ -1,5 +1,7 @@
+from cdebite.config import RAW_BUCKET
+
+
 SOURCE_BUCKET = "cde-capstone-project"
-RAW_BUCKET = "cdebite-dev-raw-800437751234"
 
 
 def list_parquet_files(client, bucket: str, prefix: str):

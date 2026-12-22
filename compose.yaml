@@ -79,6 +79,10 @@ services:
     command: scheduler
     user: "${AIRFLOW_UID:?Set AIRFLOW_UID}:0"
 
+    configs:
+      - source: supabase_ca
+        target: /etc/ssl/supabase-ca.crt
+
     environment:
       <<: *serving-env
 
@@ -118,6 +122,10 @@ services:
 volumes:
   metadata-v2:
   airflow-logs:
+
+configs:
+  supabase_ca:
+    file: ${HOME}/.postgresql/supabase-ca.crt
 
 secrets:
   db_admin:
