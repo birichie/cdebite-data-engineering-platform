@@ -50,17 +50,22 @@ resource "aws_iam_role_policy" "ingestion" {
         Effect   = "Allow"
         Action   = "s3:ListBucket"
         Resource = aws_s3_bucket.raw.arn
+
         Condition = {
           StringLike = {
-            "s3:prefix" = "s3/*"
+            "s3:prefix" = ["s3/*", "postgres/*"]
           }
         }
       },
       {
-        Sid      = "ReadWriteRawObjects"
-        Effect   = "Allow"
-        Action   = ["s3:GetObject", "s3:PutObject"]
-        Resource = "${aws_s3_bucket.raw.arn}/s3/*"
+        Sid    = "ReadWriteRawObjects"
+        Effect = "Allow"
+        Action = ["s3:GetObject", "s3:PutObject"]
+
+        Resource = [
+          "${aws_s3_bucket.raw.arn}/s3/*",
+          "${aws_s3_bucket.raw.arn}/postgres/*"
+        ]
       }
     ]
   })
