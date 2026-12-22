@@ -258,11 +258,13 @@ SELECT
     o.order_status,
     p.payment_status,
     p.attempt_number,
-    COUNT(*) AS payment_records,
+    COUNT(p.payment_id) AS payment_records,
+    COUNT(*) FILTER (WHERE p.order_id IS NULL) AS missing_payments,
     COUNT(DISTINCT o.order_id) AS distinct_orders,
 
     COUNT(*) FILTER (
-        WHERE p.amount <> o.total_amount
+        WHERE p.order_id IS NOT NULL
+          AND (p.amount IS NULL OR p.amount IS DISTINCT FROM o.total_amount)
     ) AS amount_mismatches
 
 FROM cde_capstone_project.orders AS o
@@ -278,6 +280,30 @@ ORDER BY
     o.order_status,
     p.attempt_number,
     p.payment_status;
+
+
+-- One result per status. Failed attempts can precede a successful payment.
+WITH by_order AS (
+    SELECT
+        o.order_id,
+        o.order_status,
+        COUNT(p.order_id) AS attempts,
+        COUNT(*) FILTER (WHERE p.payment_status = 'succeeded') AS successes
+    FROM cde_capstone_project.orders AS o
+    LEFT JOIN cde_capstone_project.payments AS p ON p.order_id = o.order_id
+    GROUP BY o.order_id, o.order_status
+)
+SELECT
+    order_status,
+    COUNT(*) AS orders,
+    COUNT(*) FILTER (WHERE attempts = 0) AS missing_payments,
+    COUNT(*) FILTER (WHERE successes > 1) AS multiple_successes,
+    COUNT(*) FILTER (
+        WHERE successes <> CASE WHEN order_status = 'cancelled' THEN 0 ELSE 1 END
+    ) AS unexpected_success_count
+FROM by_order
+GROUP BY order_status
+ORDER BY order_status;
 
 
 -- User data quality

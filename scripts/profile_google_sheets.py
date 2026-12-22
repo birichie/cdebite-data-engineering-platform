@@ -6,58 +6,45 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
 
-SCOPES = [
-    "https://www.googleapis.com/auth/spreadsheets.readonly"
-]
+SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
 
 SPREADSHEETS = {
-    "courier_shifts_incentives": os.environ["COURIER_SHIFTS_SHEET_ID"],
-    "marketing_campaigns_promos": os.environ["MARKETING_CAMPAIGNS_SHEET_ID"],
-    "restaurant_commission_contracts": os.environ["RESTAURANT_CONTRACTS_SHEET_ID"],
-    "support_refunds_disputes": os.environ["SUPPORT_REFUNDS_SHEET_ID"],
+    "courier_shifts_incentives": os.getenv("COURIER_SHIFTS_SHEET_ID", ""),
+    "marketing_campaigns_promos": os.getenv("MARKETING_CAMPAIGNS_SHEET_ID", ""),
+    "restaurant_commission_contracts": os.getenv("RESTAURANT_CONTRACTS_SHEET_ID", ""),
+    "support_refunds_disputes": os.getenv("SUPPORT_REFUNDS_SHEET_ID", ""),
 }
 
 
 def create_sheets_client():
     credentials, _ = google.auth.default(scopes=SCOPES)
 
-    return build(
-        "sheets",
-        "v4",
-        credentials=credentials,
-        cache_discovery=False,
+    return build("sheets", "v4", credentials=credentials, cache_discovery=False)
+
+
+def read_sheet(service, spreadsheet_id, sheet_name):
+    # Quote the sheet name so spaces, apostrophes and named ranges work.
+    escaped = sheet_name.replace("'", "''")
+    request = service.spreadsheets().values().get(
+        spreadsheetId=spreadsheet_id,
+        range=f"'{escaped}'",
+        valueRenderOption="UNFORMATTED_VALUE",
     )
-
-
-def inspect_sample_record(headers, rows):
-    if not rows:
-        return
-
-    print("\nSample record and Python data types:")
-
-    for index, header in enumerate(headers):
-        value = rows[0][index] if index < len(rows[0]) else None
-
-        print(
-            f"  {header}: {value!r} "
-            f"({type(value).__name__})"
-        )
+    try:
+        result = request.execute()
+    except HttpError as error:
+        raise RuntimeError(f"Worksheet read failed (HTTP {error.resp.status})") from None
+    return result.get("values", [])
 
 
 def profile_spreadsheet(service, dataset_name, spreadsheet_id):
-    spreadsheet = (
-        service.spreadsheets()
-        .get(
-            spreadsheetId=spreadsheet_id,
-            fields="properties(title),sheets(properties(title,sheetType))",
-        )
-        .execute()
+    request = service.spreadsheets().get(
+        spreadsheetId=spreadsheet_id,
+        fields="properties(title),sheets(properties(title,sheetType))",
     )
+    spreadsheet = request.execute()
 
-    print("\n" + "=" * 60)
-    print(f"Dataset: {dataset_name}")
-    print("=" * 60)
-
+    print(f"\nDataset: {dataset_name}")
     print(f"Spreadsheet title: {spreadsheet['properties']['title']}")
     print(f"Total worksheets: {len(spreadsheet['sheets'])}")
 
@@ -69,21 +56,7 @@ def profile_spreadsheet(service, dataset_name, spreadsheet_id):
             print(f"\nSkipping non-grid worksheet: {sheet_name}")
             continue
 
-        escaped_name = sheet_name.replace("'", "''")
-
-        result = (
-            service.spreadsheets()
-            .values()
-            .get(
-                spreadsheetId=spreadsheet_id,
-                range=f"'{escaped_name}'",
-                valueRenderOption="UNFORMATTED_VALUE",
-            )
-            .execute()
-        )
-
-        values = result.get("values", [])
-
+        values = read_sheet(service, spreadsheet_id, sheet_name)
         print(f"\nWorksheet: {sheet_name}")
 
         if not values:
@@ -98,7 +71,7 @@ def profile_spreadsheet(service, dataset_name, spreadsheet_id):
         rows = values[1:]
 
         populated_rows = sum(
-            any(str(value).strip() for value in row)
+            any(value is not None and str(value).strip() for value in row)
             for row in rows
         )
 
@@ -108,21 +81,22 @@ def profile_spreadsheet(service, dataset_name, spreadsheet_id):
             if count > 1 and header
         ]
 
-        missing_headers = headers.count("")
-
-        print("\nColumns:")
-
-        for index, header in enumerate(headers, start=1):
-            print(f"  {index}. {header or '[Missing header]'}")
+        print("\nColumns and observed types:")
+        for index, header in enumerate(headers):
+            types = {
+                type(row[index]).__name__
+                for row in rows
+                if index < len(row) and row[index] not in (None, "")
+            }
+            label = header or "[Missing header]"
+            print(f"  {index + 1}. {label}: {', '.join(sorted(types)) or 'empty'}")
 
         print("\nDataset Summary:")
         print(f"Total records: {populated_rows:,}")
         print(f"Total columns: {column_count}")
         print(f"Empty rows: {len(rows) - populated_rows}")
-        print(f"Missing headers: {missing_headers}")
+        print(f"Missing headers: {headers.count('')}")
         print(f"Duplicate headers: {duplicate_headers or 'None'}")
-
-        inspect_sample_record(headers, rows)
 
 
 def main():
@@ -130,20 +104,14 @@ def main():
 
     for dataset_name, spreadsheet_id in SPREADSHEETS.items():
         if not spreadsheet_id.strip():
-            print(f"\nMissing spreadsheet ID for {dataset_name}")
-            continue
+            raise SystemExit(f"Missing spreadsheet ID for {dataset_name}")
 
         try:
-            profile_spreadsheet(
-                service,
-                dataset_name,
-                spreadsheet_id,
-            )
-
+            profile_spreadsheet(service, dataset_name, spreadsheet_id)
         except HttpError as error:
-            print(f"\nFailed to access {dataset_name}")
-            print(f"HTTP status: {error.resp.status}")
-            print(f"Reason: {error.reason}")
+            raise SystemExit(
+                f"Failed to access {dataset_name} (HTTP {error.resp.status})"
+            ) from None
 
 
 if __name__ == "__main__":

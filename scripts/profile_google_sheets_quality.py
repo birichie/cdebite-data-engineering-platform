@@ -1,33 +1,21 @@
 import duckdb
 import pyarrow as pa
 
-from profile_google_sheets import SPREADSHEETS, create_sheets_client
+from profile_google_sheets import SPREADSHEETS, create_sheets_client, read_sheet
 
 
 def load_spreadsheet(service, spreadsheet_id):
-    result = (
-        service.spreadsheets()
-        .values()
-        .get(
-            spreadsheetId=spreadsheet_id,
-            range="Sheet1",
-            valueRenderOption="UNFORMATTED_VALUE",
-        )
-        .execute()
-    )
-
-    values = result.get("values", [])
-
+    values = read_sheet(service, spreadsheet_id, "Sheet1")
     if len(values) < 2:
         raise ValueError("Spreadsheet contains no data records.")
 
     headers = [str(value).strip() for value in values[0]]
-    rows = values[1:]
+    if not headers or not all(headers) or len(set(headers)) != len(headers):
+        raise ValueError("Expected unique, non-empty column names.")
 
     records = []
-
-    for row in rows:
-        if not any(str(value).strip() for value in row):
+    for row in values[1:]:
+        if not any(value is not None and str(value).strip() for value in row):
             continue
 
         if len(row) > len(headers):
@@ -42,6 +30,8 @@ def load_spreadsheet(service, spreadsheet_id):
 
         records.append(record)
 
+    if not records:
+        raise ValueError("Spreadsheet contains no populated records.")
     return pa.Table.from_pylist(records)
 
 
@@ -151,14 +141,13 @@ def profile_marketing_campaigns(con):
 
     con.sql("""
         SELECT
-            campaign_promo_id,
-            promo_code,
             discount_type,
-            discount_value,
-            min_order_subtotal,
-            target_city
+            COUNT(*) AS campaigns,
+            COUNT(DISTINCT UPPER(TRIM(promo_code))) AS normalised_codes,
+            COUNT(*) FILTER (WHERE promo_code <> UPPER(promo_code)) AS mixed_or_lower
         FROM marketing_campaigns_promos
-        ORDER BY campaign_promo_id
+        GROUP BY discount_type
+        ORDER BY discount_type
     """).show()
 
 
@@ -363,6 +352,8 @@ def main():
         for dataset_name, spreadsheet_id in SPREADSHEETS.items():
             print(f"Loading {dataset_name}...")
 
+            if not spreadsheet_id.strip():
+                raise ValueError(f"Missing spreadsheet ID for {dataset_name}")
             table = load_spreadsheet(service, spreadsheet_id)
 
             con.register(dataset_name, table)

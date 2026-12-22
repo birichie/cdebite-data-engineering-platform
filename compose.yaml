@@ -1,0 +1,111 @@
+name: cdebite
+
+x-airflow-common: &airflow-common
+  image: cdebite-airflow:dev
+  pull_policy: never
+
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__PARALLELISM: "4"
+    AIRFLOW__CORE__FERNET_KEY_CMD: cat /run/secrets/fernet
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN_CMD: cat /run/secrets/db_url
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+    AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: "admin:admin"
+
+  secrets: [db_url, fernet]
+
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags:ro
+    - ./airflow/include:/opt/airflow/include:ro
+    - airflow-logs:/opt/airflow/logs
+
+x-serving: &serving
+  <<: *airflow-common
+  environment:
+    <<: *airflow-env
+    AIRFLOW__API__SECRET_KEY_CMD: cat /run/secrets/api_key
+    AIRFLOW__API_AUTH__JWT_SECRET_CMD: cat /run/secrets/jwt
+  secrets: [db_url, fernet, api_key, jwt]
+
+services:
+  postgres:
+    image: postgres:16
+
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin
+      POSTGRES_DB: postgres
+
+    secrets: [db_admin, db_app]
+
+    volumes:
+      - metadata-v2:/var/lib/postgresql/data
+      - ./docker/postgres/init.sh:/docker-entrypoint-initdb.d/10-airflow.sh:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+    restart: unless-stopped
+
+  airflow-init:
+    <<: *airflow-common
+    command: db migrate
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  airflow-api-server:
+    <<: *serving
+    command: api-server
+
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+    restart: unless-stopped
+
+  airflow-scheduler:
+    <<: *serving
+    command: scheduler
+
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+    restart: unless-stopped
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: dag-processor
+
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+    restart: unless-stopped
+
+volumes:
+  metadata-v2:
+  airflow-logs:
+
+secrets:
+  db_admin:
+    environment: CDE_DB_ADMIN
+  db_app:
+    environment: CDE_DB_APP
+  db_url:
+    environment: CDE_DB_URL
+  fernet:
+    environment: CDE_FERNET
+  api_key:
+    environment: CDE_API_KEY
+  jwt:
+    environment: CDE_JWT

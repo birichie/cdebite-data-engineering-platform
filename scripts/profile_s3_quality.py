@@ -18,21 +18,13 @@ def create_dataset(s3_client, filesystem, dataset_name):
 
     file_paths = [
         f"{BUCKET_NAME}/{obj['Key']}"
-        for obj in list_parquet_objects(
-            s3_client,
-            BUCKET_NAME,
-            prefix,
-        )
+        for obj in list_parquet_objects(s3_client, BUCKET_NAME, prefix)
     ]
 
     if not file_paths:
         raise ValueError(f"No Parquet files found for {dataset_name}")
 
-    return ds.dataset(
-        file_paths,
-        filesystem=filesystem,
-        format="parquet",
-    )
+    return ds.dataset(file_paths, filesystem=filesystem, format="parquet")
 
 
 def run_query(conn, title, query):
@@ -502,44 +494,18 @@ def profile_gps_pings(conn):
 
 
 def main():
-    """Connect to S3 and run source quality checks."""
-
     session = boto3.Session(profile_name=AWS_PROFILE)
-
     s3_client = session.client("s3")
-
     filesystem = create_s3_filesystem(session)
 
-    app_events = create_dataset(
-        s3_client,
-        filesystem,
-        "app_events",
-    )
-
-    driver_gps_pings = create_dataset(
-        s3_client,
-        filesystem,
-        "driver_gps_pings",
-    )
-
     with duckdb.connect(":memory:") as conn:
-
         conn.execute("SET TimeZone = 'UTC'")
 
-        # Register the remote Arrow datasets
-        conn.register("app_events_source", app_events)
-        conn.register("gps_pings_source", driver_gps_pings)
-
-        # Materialise once to avoid repeated S3 reads
-        conn.execute("""
-            CREATE TEMP TABLE app_events AS
-            SELECT * FROM app_events_source
-        """)
-
-        conn.execute("""
-            CREATE TEMP TABLE driver_gps_pings AS
-            SELECT * FROM gps_pings_source
-        """)
+        # Materialise once so the checks do not repeatedly read from S3.
+        conn.register("events", create_dataset(s3_client, filesystem, "app_events"))
+        conn.register("pings", create_dataset(s3_client, filesystem, "driver_gps_pings"))
+        conn.execute("CREATE TEMP TABLE app_events AS SELECT * FROM events")
+        conn.execute("CREATE TEMP TABLE driver_gps_pings AS SELECT * FROM pings")
 
         profile_app_events(conn)
         profile_gps_pings(conn)
