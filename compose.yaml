@@ -22,10 +22,12 @@ x-airflow-common: &airflow-common
 
 x-serving: &serving
   <<: *airflow-common
-  environment:
+
+  environment: &serving-env
     <<: *airflow-env
     AIRFLOW__API__SECRET_KEY_CMD: cat /run/secrets/api_key
     AIRFLOW__API_AUTH__JWT_SECRET_CMD: cat /run/secrets/jwt
+
   secrets: [db_url, fernet, api_key, jwt]
 
 services:
@@ -75,6 +77,27 @@ services:
   airflow-scheduler:
     <<: *serving
     command: scheduler
+    user: "${AIRFLOW_UID:?Set AIRFLOW_UID}:0"
+
+    environment:
+      <<: *serving-env
+
+      AWS_SHARED_CREDENTIALS_FILE: /run/secrets/aws_source_credentials
+      AWS_CONFIG_FILE: /run/secrets/aws_destination_config
+
+      AIRFLOW_CONN_AWS_SOURCE: >-
+        {"conn_type":"aws","extra":{"profile_name":"cde-provider","region_name":"eu-central-1"}}
+
+      AIRFLOW_CONN_AWS_DESTINATION: >-
+        {"conn_type":"aws","extra":{"profile_name":"cdebite-ingestion","region_name":"eu-north-1"}}
+
+    secrets:
+      - db_url
+      - fernet
+      - api_key
+      - jwt
+      - aws_source_credentials
+      - aws_destination_config
 
     depends_on:
       airflow-init:
@@ -99,13 +122,24 @@ volumes:
 secrets:
   db_admin:
     environment: CDE_DB_ADMIN
+
   db_app:
     environment: CDE_DB_APP
+
   db_url:
     environment: CDE_DB_URL
+
   fernet:
     environment: CDE_FERNET
+
   api_key:
     environment: CDE_API_KEY
+
   jwt:
     environment: CDE_JWT
+
+  aws_source_credentials:
+    environment: CDE_AWS_SOURCE_CREDENTIALS
+
+  aws_destination_config:
+    environment: CDE_AWS_CONFIG
