@@ -65,8 +65,10 @@ reload on each run.
   all 15,500 orders.
 - Payments are recorded at the attempt level. 1,827 orders
   have two payment attempts.
-- All non-cancelled orders have one successful payment.
-  Cancelled orders have failed payments only.
+- The snapshot shows 14,402 successful payments. Validate success counts per
+  order before reporting them. Aggregate items and payments separately to
+  avoid multiplying line items by retries. Successful payments include 2,000
+  orders still in progress. Report delivered sales separately.
 - Payment amounts match order totals. All payments are in EUR.
 - 30 user accounts are marked as deleted and 83 are suspended.
   These records remain in the source.
@@ -75,8 +77,6 @@ reload on each run.
   found in orders.
 - Users and couriers contain personal information. Access to
   these fields should be restricted downstream.
-
-## Google Sheets
 
 ## Google Sheets
 
@@ -96,7 +96,8 @@ Extract all four spreadsheets as full snapshots on each run.
 None has a reliable row-level update timestamp.
 
 Dates and timestamps are returned as Google Sheets serial
-numbers when reading unformatted values.
+numbers when reading unformatted values. Record the spreadsheet time zone
+before interpreting timestamp values. Preserve the original serials in raw.
 
 ### Findings
 
