@@ -4,13 +4,12 @@ from datetime import datetime, timedelta
 import pendulum
 import psycopg
 import pyarrow as pa
-import pyarrow.parquet as pq
 from airflow.providers.amazon.aws.hooks.ssm import SsmHook
-from botocore.exceptions import ClientError
 from psycopg import sql
 from psycopg.rows import dict_row
 
 from cdebite.config import RAW_BUCKET
+from cdebite.parquet import to_parquet, upload_parquet
 
 
 SCHEMA = "cde_capstone_project"
@@ -120,33 +119,6 @@ def to_arrow_table(rows, columns) -> pa.Table:
                 row[name] = str(row[name])
 
     return pa.Table.from_pylist(rows, schema=pa.schema(fields))
-
-
-def to_parquet(table: pa.Table) -> bytes:
-    buffer = pa.BufferOutputStream()
-
-    pq.write_table(table, buffer, compression="snappy")
-
-    return buffer.getvalue().to_pybytes()
-
-
-def upload_parquet(s3, bucket: str, key: str, data: bytes) -> str:
-    try:
-        s3.put_object(
-            Bucket=bucket,
-            Key=key,
-            Body=data,
-            ContentType="application/octet-stream",
-            IfNoneMatch="*",
-        )
-
-    except ClientError as error:
-        if error.response["Error"]["Code"] == "PreconditionFailed":
-            return "skipped"
-
-        raise
-
-    return "uploaded"
 
 
 def ingest_table(s3, table: str, start: datetime, end: datetime) -> dict:
