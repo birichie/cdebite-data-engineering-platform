@@ -89,6 +89,12 @@ services:
       AWS_SHARED_CREDENTIALS_FILE: /run/secrets/aws_source_credentials
       AWS_CONFIG_FILE: /run/secrets/aws_destination_config
 
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/google_adc
+      COURIER_SHIFTS_SHEET_ID: ${COURIER_SHIFTS_SHEET_ID:?Missing courier shifts ID}
+      MARKETING_CAMPAIGNS_SHEET_ID: ${MARKETING_CAMPAIGNS_SHEET_ID:?Missing campaigns ID}
+      RESTAURANT_CONTRACTS_SHEET_ID: ${RESTAURANT_CONTRACTS_SHEET_ID:?Missing contracts ID}
+      SUPPORT_REFUNDS_SHEET_ID: ${SUPPORT_REFUNDS_SHEET_ID:?Missing refunds ID}
+
       AIRFLOW_CONN_AWS_SOURCE: >-
         {"conn_type":"aws","extra":{"profile_name":"cde-provider","region_name":"eu-central-1"}}
 
@@ -102,6 +108,7 @@ services:
       - jwt
       - aws_source_credentials
       - aws_destination_config
+      - google_adc
 
     depends_on:
       airflow-init:
@@ -128,6 +135,9 @@ configs:
     file: ${HOME}/.postgresql/supabase-ca.crt
 
 secrets:
+  google_adc:
+    file: ${HOME}/.config/gcloud/application_default_credentials.json
+
   db_admin:
     environment: CDE_DB_ADMIN
 

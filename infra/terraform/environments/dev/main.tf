@@ -53,7 +53,7 @@ resource "aws_iam_role_policy" "ingestion" {
 
         Condition = {
           StringLike = {
-            "s3:prefix" = ["s3/*", "postgres/*"]
+            "s3:prefix" = ["s3/*", "postgres/*", "google_sheets/*"]
           }
         }
       },
@@ -64,6 +64,7 @@ resource "aws_iam_role_policy" "ingestion" {
 
         Resource = [
           "${aws_s3_bucket.raw.arn}/s3/*",
+          "${aws_s3_bucket.raw.arn}/google_sheets/*",
           "${aws_s3_bucket.raw.arn}/postgres/*"
         ]
       }
