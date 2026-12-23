@@ -1,0 +1,44 @@
+x-release: &release
+  image: ${AIRFLOW_IMAGE:?Set AIRFLOW_IMAGE}
+  pull_policy: never
+  environment:
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+
+services:
+  airflow-init: *release
+  airflow-api-server: *release
+  airflow-dag-processor: *release
+  airflow-scheduler:
+    <<: *release
+    environment:
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AWS_CONFIG_FILE: !reset null
+      AIRFLOW_CONN_AWS_DESTINATION: '{"conn_type":"aws","extra":{"region_name":"eu-north-1"}}'
+      AIRFLOW__SECRETS__BACKEND: airflow.secrets.local_filesystem.LocalFilesystemBackend
+      AIRFLOW__SECRETS__BACKEND_KWARGS: '{"connections_file_path":"/run/secrets/connections.json"}'
+    secrets: !override
+      - db_url
+      - fernet
+      - api_key
+      - jwt
+      - aws_source_credentials
+      - google_adc
+      - snowflake_key
+      - dbt_key
+      - dbt_passphrase
+      - connections.json
+
+configs:
+  supabase_ca:
+    file: /opt/cdebite/secrets/supabase-ca.crt
+
+secrets:
+  aws_destination_config: !reset null
+  google_adc:
+    file: /opt/cdebite/secrets/google.json
+  snowflake_key:
+    file: /opt/cdebite/secrets/airflow.p8
+  dbt_key:
+    file: /opt/cdebite/secrets/dbt.p8
+  connections.json:
+    file: /opt/cdebite/secrets/connections.json

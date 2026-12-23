@@ -1,0 +1,16 @@
+cdebite:
+  target: dev
+
+  outputs:
+    dev:
+      type: snowflake
+      account: KWZGAMH-XI46687
+      user: SVC_DBT
+      role: CDEBITE_TRANSFORMER
+      warehouse: CDEBITE_DEV_WH
+      database: CDEBITE_DEV
+      schema: BRONZE
+      threads: 4
+
+      private_key_path: /run/secrets/dbt_key
+      private_key_passphrase: "{{ env_var('DBT_ENV_SECRET_KEY_PASSPHRASE') }}"
