@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: dim_restaurant_contracts
+    description: Restaurant commission agreements and their effective periods.
+    columns:
+      - name: contract_id
+        data_tests: [not_null, unique]
+      - name: restaurant_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_restaurants')
+                field: restaurant_id

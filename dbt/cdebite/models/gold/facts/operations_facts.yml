@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: fct_courier_shifts
+    description: One row per scheduled courier shift.
+    columns:
+      - name: shift_id
+        data_tests: [not_null, unique]
+      - name: courier_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_couriers')
+                field: courier_id
+
+  - name: fct_app_events
+    description: One row per application event.
+    columns:
+      - name: event_id
+        data_tests: [not_null, unique]
+
+  - name: fct_driver_gps_pings
+    description: One row per GPS observation.
+    columns:
+      - name: ping_id
+        data_tests: [not_null, unique]

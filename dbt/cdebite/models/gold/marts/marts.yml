@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: mart_daily_orders
+    description: Daily order volumes, order value, promotion usage and delivery performance.
+    columns:
+      - name: order_date
+        data_tests: [not_null, unique]
+
+  - name: mart_customer_orders
+    description: Lifetime order activity per customer, including customers without orders.
+    columns:
+      - name: customer_id
+        data_tests: [not_null, unique]
