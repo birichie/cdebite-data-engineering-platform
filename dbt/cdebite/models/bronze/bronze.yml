@@ -1,0 +1,122 @@
+version: 2
+
+models:
+  - name: bronze_google_sheets_courier_shifts_incentives
+    description: Courier shifts and pay rates by extract. Shift times use Google Sheets serial values.
+    columns:
+      - name: shift_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: bronze_google_sheets_marketing_campaigns_promos
+    description: Promotion terms by extract. Start and end dates use Google Sheets serial values.
+    columns:
+      - name: campaign_promo_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: bronze_google_sheets_restaurant_commission_contracts
+    description: Restaurant commission terms by contract and extract. Effective dates use Google Sheets serial values.
+    columns:
+      - name: contract_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: bronze_google_sheets_support_refunds_disputes
+    description: Refund and dispute tickets by extract. The creation time uses a Google Sheets serial value.
+    columns:
+      - name: ticket_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: bronze_postgres_couriers
+    description: Courier profiles from each full extract.
+    columns:
+      - name: courier_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: bronze_postgres_order_items
+    description: Order lines from each full extract, with the original quantity and price.
+    columns:
+      - name: order_item_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: bronze_postgres_orders
+    description: Order records from the initial load and subsequent updates. Unreached delivery milestones can be null.
+    columns:
+      - name: order_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: bronze_postgres_payments
+    description: Payment attempts and their status updates. An order can have several attempts.
+    columns:
+      - name: payment_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: bronze_postgres_restaurants
+    description: Restaurant profiles, locations and estimated preparation times.
+    columns:
+      - name: restaurant_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: bronze_postgres_users
+    description: Customer account details at signup and on subsequent updates.
+    columns:
+      - name: user_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: bronze_s3_app_events
+    description: Application events with the original event properties stored as JSON text.
+    columns:
+      - name: event_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]
+
+  - name: bronze_s3_driver_gps_pings
+    description: Courier GPS observations. Repeated ping IDs are retained for review in Silver.
+    columns:
+      - name: ping_id
+        data_tests: [not_null]
+      - name: source_file
+        data_tests: [not_null]
+      - name: loaded_at
+        data_tests: [not_null]

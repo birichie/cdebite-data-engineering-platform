@@ -148,6 +148,22 @@ resource "snowflake_grant_account_role" "airflow" {
   user_name = snowflake_service_user.airflow.fully_qualified_name
 }
 
+resource "snowflake_service_user" "dbt" {
+  name              = "SVC_DBT"
+  default_role      = snowflake_account_role.cdebite["CDEBITE_TRANSFORMER"].name
+  default_warehouse = snowflake_warehouse.cdebite.name
+
+  rsa_public_key = join("", [
+    for line in split("\n", file(pathexpand("~/.snowflake/keys/dbt.pub"))) :
+    trimspace(line) if !startswith(line, "-----")
+  ])
+}
+
+resource "snowflake_grant_account_role" "dbt" {
+  role_name = snowflake_account_role.cdebite["CDEBITE_TRANSFORMER"].fully_qualified_name
+  user_name = snowflake_service_user.dbt.fully_qualified_name
+}
+
 resource "aws_s3_bucket" "raw" {
   bucket = "cdebite-dev-raw-${data.aws_caller_identity.current.account_id}"
 
