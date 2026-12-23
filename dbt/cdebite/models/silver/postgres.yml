@@ -1,0 +1,102 @@
+version: 2
+
+models:
+  - name: silver_users
+    description: Latest account status per customer, including suspended and deleted accounts.
+    columns:
+      - name: user_id
+        data_tests: [not_null, unique]
+      - name: account_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['active', 'suspended', 'deleted']
+
+  - name: silver_couriers
+    description: One courier per ID in the latest available full extract.
+    columns:
+      - name: courier_id
+        data_tests: [not_null, unique]
+      - name: vehicle_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['scooter', 'bicycle', 'motorcycle']
+
+  - name: silver_restaurants
+    description: Latest restaurant profile, including inactive locations.
+    columns:
+      - name: restaurant_id
+        data_tests: [not_null, unique]
+
+  - name: silver_orders
+    description: Latest state of each order. Unassigned orders can have a null courier ID.
+    columns:
+      - name: order_id
+        data_tests: [not_null, unique]
+      - name: order_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['delivered', 'cancelled', 'picked_up', 'preparing', 'placed']
+      - name: user_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_users')
+                field: user_id
+      - name: restaurant_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_restaurants')
+                field: restaurant_id
+
+  - name: silver_order_items
+    description: One line per order item in the latest available full extract.
+    columns:
+      - name: order_item_id
+        data_tests: [not_null, unique]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_orders')
+                field: order_id
+
+  - name: silver_payments
+    description: One row per payment attempt, including failed attempts and retries.
+    columns:
+      - name: payment_id
+        data_tests: [not_null, unique]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_orders')
+                field: order_id
+      - name: payment_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['succeeded', 'failed']
+      - name: currency
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['EUR']
+      - name: payment_method
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['card', 'bank_transfer', 'cash_on_delivery', 'wallet']

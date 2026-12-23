@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: silver_app_events
+    description: One row per app event, with parsed properties and Lisbon local time.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: session_id
+        data_tests: [not_null]
+      - name: event_timestamp_local
+        data_tests: [not_null]
+      - name: event_properties
+        data_tests: [not_null]
+
+  - name: silver_driver_gps_pings
+    description: Earliest receipt of each ping. A heading of 360 degrees is recorded as zero.
+    columns:
+      - name: ping_id
+        data_tests: [unique, not_null]
+      - name: courier_id
+        data_tests: [not_null]
+      - name: ping_timestamp_local
+        data_tests: [not_null]
+      - name: courier_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['delivering', 'delivered']

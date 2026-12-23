@@ -1,0 +1,86 @@
+version: 2
+
+models:
+  - name: silver_courier_shifts_incentives
+    description: One row per shift. Times are interpreted as Lisbon wall time, rounded to the nearest second.
+    columns:
+      - name: shift_id
+        data_tests: [not_null, unique]
+      - name: courier_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_couriers')
+                field: courier_id
+      - name: shift_start_local
+        data_tests:
+          - not_null
+      - name: shift_end_local
+        data_tests:
+          - not_null
+      - name: vehicle_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['bicycle', 'scooter', 'motorcycle']
+
+  - name: silver_marketing_campaigns_promos
+    description: One row per campaign promotion. Discount type determines whether the value is a percentage or a fixed amount.
+    columns:
+      - name: campaign_promo_id
+        data_tests: [not_null, unique]
+      - name: discount_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['percentage', 'fixed_amount']
+      - name: start_date
+        data_tests:
+          - not_null
+      - name: end_date
+        data_tests:
+          - not_null
+
+  - name: silver_restaurant_commission_contracts
+    description: One row per contract. Commission is in percentage points. Retain all contract periods in the latest extract.
+    columns:
+      - name: contract_id
+        data_tests: [not_null, unique]
+      - name: restaurant_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_restaurants')
+                field: restaurant_id
+      - name: effective_from
+        data_tests:
+          - not_null
+      - name: commission_pct
+        data_tests:
+          - not_null
+
+  - name: silver_support_refunds_disputes
+    description: One row per ticket, including pending requests. Creation time is interpreted as Lisbon wall time, rounded to the nearest second.
+    columns:
+      - name: ticket_id
+        data_tests: [not_null, unique]
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('silver_orders')
+                field: order_id
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['approved', 'pending']
+      - name: created_at_local
+        data_tests:
+          - not_null
