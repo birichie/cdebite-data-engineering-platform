@@ -1,0 +1,44 @@
+version: 2
+
+sources:
+  - name: landing
+    database: "{{ target.database }}"
+    schema: LANDING
+    description: Raw source records loaded into Snowflake by Airflow.
+
+    tables:
+      - name: postgres_users
+        description: Registered customers and their account details.
+
+      - name: postgres_restaurants
+        description: Restaurant profiles and operational details.
+
+      - name: postgres_couriers
+        description: Courier profiles and delivery information.
+
+      - name: postgres_orders
+        description: Customer orders, monetary values and delivery timestamps.
+
+      - name: postgres_order_items
+        description: Individual items associated with customer orders.
+
+      - name: postgres_payments
+        description: Payment transactions associated with orders.
+
+      - name: s3_app_events
+        description: Customer interactions recorded in the application.
+
+      - name: s3_driver_gps_pings
+        description: Courier GPS coordinates and tracking events.
+
+      - name: google_sheets_courier_shifts_incentives
+        description: Courier shifts, hourly rates and delivery incentives.
+
+      - name: google_sheets_marketing_campaigns_promos
+        description: Marketing campaigns, promotional codes and discount rules.
+
+      - name: google_sheets_restaurant_commission_contracts
+        description: Restaurant commission agreements and effective dates.
+
+      - name: google_sheets_support_refunds_disputes
+        description: Customer support tickets, refunds and disputes.
