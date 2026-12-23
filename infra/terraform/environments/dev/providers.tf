@@ -10,3 +10,13 @@ provider "aws" {
     }
   }
 }
+
+provider "snowflake" {
+  organization_name = "KWZGAMH"
+  account_name      = "XI46687"
+  user              = "SVC_TERRAFORM"
+  role              = "CDEBITE_TERRAFORM"
+  authenticator     = "SNOWFLAKE_JWT"
+
+  private_key = file(pathexpand("~/.snowflake/keys/terraform.p8"))
+}
