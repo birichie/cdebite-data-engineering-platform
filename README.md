@@ -1,38 +1,39 @@
-# CDEBite Data Platform
+# CDEBite
 
-CDEBite is a food delivery platform operating across Lisbon, Porto, Braga and Coimbra. Its transactional, application and operational data are distributed across PostgreSQL, Amazon S3 and Google Sheets.
+A daily pipeline for a food delivery business in Portugal. It combines orders
+and payments from PostgreSQL, app events and GPS data from S3, and operational
+records from Google Sheets.
 
-This project brings these sources together to support analysis of order profitability, delivery performance, customer retention and marketing effectiveness.
+## What the reports show
 
-## Architecture
+- `mart_daily_orders` tracks order volume, cancellations, promo usage, delivered
+  order value and average delivery time by order date.
+- `mart_customer_orders` shows order history and delivered order value per
+  customer, including customers who have never ordered.
 
-The planned architecture uses Apache Airflow to orchestrate ingestion into Amazon S3, Snowflake for analytical storage and dbt Core for transformations and dimensional modelling. AWS infrastructure is provisioned with Terraform.
+Delivered order value sums the total amount on delivered orders. It does not
+account for refunds, restaurant commissions or courier costs.
 
-## Data sources
+## How it runs
 
-- **PostgreSQL** — orders, order items, payments, customers, restaurants and couriers.
-- **Amazon S3** — application events and courier GPS data stored as partitioned Parquet files.
-- **Google Sheets** — courier shifts, marketing campaigns, restaurant commission contracts and customer refunds.
+Airflow runs `cdebite_pipeline` at midnight UTC. It collects 12 datasets in S3,
+loads Parquet files into Snowflake through an internal stage and runs `dbt build`.
+The [dbt project](dbt/cdebite/README.md) describes the models and tests.
 
-The [source inventory](docs/source_inventory.md) documents the schemas, data volumes, quality checks and ingestion considerations for each source.
+Orders, payments, users and restaurants use an update timestamp with a one-day
+overlap. Couriers, order items and Google Sheets use snapshots. S3 files are
+checked for changes using their ETags.
 
-## Local development
+The timestamp window can miss older corrections and hard deletes. The
+[operations guide](docs/operations.md) explains how to check for differences.
 
-The local environment runs Airflow 3.4.1 with LocalExecutor and PostgreSQL 16 using Docker Compose.
+## Deployment
 
-Build the Airflow image from the repository root.
+Docker Compose runs Airflow and its PostgreSQL metadata database on one EC2
+instance. Terraform manages the AWS and Snowflake resources in
+`infra/terraform/environments/dev`. The GitHub Actions workflow publishes
+a commit-tagged image to ECR and uses Systems Manager to deploy it to EC2.
 
-```bash
-docker build -t cdebite-airflow:dev docker/airflow
-```
-
-Credentials are managed through AWS Systems Manager Parameter Store and supplied to containers using Docker Compose secrets.
-
-See the [local development guide](docs/local_development.md) for setup and authentication instructions.
-
-## Infrastructure
-
-Terraform configurations are maintained under `infra/terraform/`.
-
-- `bootstrap/` provisions the S3 backend for Terraform state.
-- `environments/dev/` manages development infrastructure.
+See the [source inventory](docs/source_inventory.md) for the original findings.
+Run [these SQL checks](scripts/sql/check_data.sql) in Snowflake after a dbt build
+to review GPS duplicates, refund references and order totals.

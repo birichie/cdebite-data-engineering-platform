@@ -15,3 +15,5 @@ RUN python -m venv ${DBT_VENV} \
     && ${DBT_VENV}/bin/pip install --no-cache-dir -r /tmp/requirements-dbt.txt \
     && ${DBT_VENV}/bin/pip check \
     && ${DBT_VENV}/bin/dbt --version
+
+COPY release/ /opt/release/

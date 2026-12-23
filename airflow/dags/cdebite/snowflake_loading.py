@@ -54,11 +54,6 @@ def load_dataset(s3, conn, source: str, dataset: str) -> dict:
         """)
 
         cursor.execute(f"""
-            ALTER TABLE {table}
-            ADD COLUMN IF NOT EXISTS source_etag VARCHAR
-        """)
-
-        cursor.execute(f"""
             SELECT DISTINCT source_file, source_etag
             FROM {table}
         """)

@@ -1,48 +1,36 @@
-# CDEBite dbt project
+# CDEBite dbt models
 
-This project transforms data from the Snowflake LANDING schema
-into analytical models using dbt Core.
+Airflow loads 12 Snowflake tables in LANDING. Each row contains the source
+record, file name, load time and an optional file ETag.
 
-## Model structure
+| Schema | Models | Purpose |
+| --- | --- | --- |
+| BRONZE | 12 tables | Extract typed columns and retain source metadata. |
+| SILVER | 12 views | Clean records, resolve duplicate IDs and select the latest snapshots. |
+| GOLD | 6 dimensions, 7 facts and 2 marts | Model business events and report daily and customer order totals. |
 
-| Layer | Purpose | Default materialisation |
-|---|---|---|
-| Bronze | Extract and type source fields while preserving ingestion metadata | Table |
-| Silver | Clean, deduplicate and standardise records | View |
-| Gold | Build dimensional models and business metrics | Table |
+The tables rebuild on each run. The current data fits a full rebuild, so only
+the ingestion step tracks changed files and update timestamps.
 
-## Sources
+## Run locally
 
-The project reads 12 landing tables from three sources.
-
-- PostgreSQL — six transactional and operational tables.
-- Amazon S3 — application events and courier GPS data.
-- Google Sheets — four commercial and operational datasets.
-
-Source definitions are maintained in `models/sources.yml`.
-
-## Running dbt
-
-Run commands from the repository root with the Airflow scheduler running.
-
-Build and test the Bronze models.
+Run from the repository root with the local scheduler running and credentials configured.
 
 ```bash
 docker compose exec airflow-scheduler bash -c '
     export DBT_ENV_SECRET_KEY_PASSPHRASE="$(cat /run/secrets/dbt_passphrase)"
-    "$DBT_VENV/bin/dbt" build --select path:models/bronze
+    "$DBT_VENV/bin/dbt" build
 '
 ```
 
-## Data quality
+To work on a single model, append `--select silver_orders` to the dbt command
+once its upstream models exist.
 
-Bronze models check that record identifiers and required ingestion
-metadata are populated. A reconciliation test compares each Bronze
-table's row count against its corresponding Landing table.
+## Checks
 
-Repeated source records are preserved for downstream processing.
+Bronze row counts must match Landing. Silver checks account for repeated IDs
+and daily snapshots. Gold fact counts must match their Silver inputs.
 
-## Configuration
-
-The project uses the `cdebite` profile and authenticates to Snowflake
-using the `SVC_DBT` service user with the `CDEBITE_TRANSFORMER` role.
+For example, the initial GPS extract had 80,073 rows and 79,241 distinct ping
+IDs. Bronze keeps all observations. Silver keeps one record per ping and
+converts a heading of 360 degrees to zero.
