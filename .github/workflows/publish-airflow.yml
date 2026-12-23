@@ -1,0 +1,49 @@
+name: Publish Airflow image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docker/airflow/**'
+      - '.github/workflows/publish-airflow.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency: airflow-image-${{ github.sha }}
+    env:
+      REGISTRY: 800437751234.dkr.ecr.eu-north-1.amazonaws.com
+      REPOSITORY: cdebite-airflow
+      TAG: sha-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build and check Airflow and dbt
+        run: |
+          docker build -t "$REGISTRY/$REPOSITORY:$TAG" docker/airflow
+          docker run --rm --entrypoint airflow "$REGISTRY/$REPOSITORY:$TAG" version
+          docker run --rm --entrypoint /home/airflow/dbt-venv/bin/dbt "$REGISTRY/$REPOSITORY:$TAG" --version
+
+      - uses: aws-actions/configure-aws-credentials@v6.3.3
+        with:
+          aws-region: eu-north-1
+          role-to-assume: arn:aws:iam::800437751234:role/cdebite-dev-github-ecr
+
+      - name: Publish image unless this commit already exists
+        run: |
+          if aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$TAG" > /dev/null 2> ecr-error; then
+            echo "Already published $TAG"
+            exit 0
+          fi
+          grep -q ImageNotFoundException ecr-error || { cat ecr-error >&2; exit 1; }
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          docker push "$REGISTRY/$REPOSITORY:$TAG"
