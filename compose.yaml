@@ -109,6 +109,7 @@ services:
       - aws_source_credentials
       - aws_destination_config
       - google_adc
+      - snowflake_key
 
     depends_on:
       airflow-init:
@@ -137,6 +138,9 @@ configs:
 secrets:
   google_adc:
     file: ${HOME}/.config/gcloud/application_default_credentials.json
+
+  snowflake_key:
+    file: ${HOME}/.snowflake/keys/airflow.p8
 
   db_admin:
     environment: CDE_DB_ADMIN

@@ -154,3 +154,46 @@ docker compose start
 Running `docker compose down` removes the containers. Repeat the credential configuration before recreating them.
 
 Avoid `docker compose down -v` unless you intend to delete the local metadata and log volumes.
+
+## Snowflake
+
+Terraform provisions the development warehouse, database, schemas,
+roles, internal stage and Airflow service user.
+
+Snowflake uses key-pair authentication. Keep the private keys outside
+the repository:
+
+- `~/.snowflake/keys/terraform.p8`
+- `~/.snowflake/keys/airflow.p8`
+
+The Terraform service user is bootstrapped separately. Supply its key
+passphrase through `SNOWFLAKE_PRIVATE_KEY_PASSPHRASE` when running Terraform.
+
+Configure the `snowflake_default` connection in Airflow:
+
+| Setting | Value |
+|---|---|
+| Connection type | Snowflake |
+| Account | KWZGAMH-XI46687 |
+| Login | SVC_AIRFLOW |
+| Password | Private key passphrase |
+| Database | CDEBITE_DEV |
+| Schema | LANDING |
+| Warehouse | CDEBITE_DEV_WH |
+| Role | CDEBITE_LOADER |
+| Private key file | /run/secrets/snowflake_key |
+
+## Load Snowflake
+
+The `load_snowflake` DAG transfers Parquet files from the raw S3 bucket
+to the Snowflake internal stage and loads them into LANDING tables.
+
+Each record retains its source file, load timestamp and source ETag
+where available. Unchanged files are skipped. Changed S3 files are
+replaced within a transaction.
+
+Trigger the DAG manually:
+
+```bash
+docker compose exec airflow-scheduler airflow dags trigger load_snowflake
+```
