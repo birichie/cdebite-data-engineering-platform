@@ -1,6 +1,5 @@
 x-release: &release
   image: ${AIRFLOW_IMAGE:?Set AIRFLOW_IMAGE}
-  pull_policy: never
   environment:
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
 
