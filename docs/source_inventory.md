@@ -15,10 +15,9 @@
 
 ### Ingestion
 
-Copy the original Parquet files into the raw bucket.
-Check object metadata against the file registry on each run
-to identify new or modified files, including files added to
-older partitions.
+Each run checks all source partitions. The extractor stores the source ETag
+in the raw object's `source-etag` metadata. It skips unchanged files and
+copies new or changed files, including those in older partitions.
 
 ### Findings
 
@@ -60,7 +59,7 @@ their current state. The `extract_date` partition identifies the scheduled
 interval, not the time the snapshot was taken.
 
 Retries skip existing keys. Empty incremental windows produce no file
-and are queried again on retry. Empty snapshots still produce a file.
+and are queried again on retry. Empty snapshots still produce a file, which the Snowflake loader rejects.
 
 ### Findings
 
@@ -97,8 +96,10 @@ a single worksheet named `Sheet1`.
 
 ### Ingestion
 
-Extract all four spreadsheets as full snapshots on each run.
-None has a reliable row-level update timestamp.
+The extractor reads all four spreadsheets because they lack reliable update
+timestamps. S3 keeps the first successful upload for each sheet per UTC run
+date. A same-day retry leaves that file unchanged. Backfills read the current
+sheet and cannot reconstruct earlier versions.
 
 Dates and timestamps are returned as Google Sheets serial
 numbers when reading unformatted values. Record the spreadsheet time zone
