@@ -41,12 +41,19 @@ export CDE_AWS_SOURCE_CREDENTIALS DBT_ENV_SECRET_KEY_PASSPHRASE
 tmp=$(mktemp -d "$secrets/prepare.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 parameter sheet_ids > "$tmp/sheets.env"
+# One entry per sheet. Reject duplicate keys and unrelated Compose settings.
+if [[ $(grep -c . "$tmp/sheets.env") != 4 ]]; then
+    echo "Expected four Google Sheet IDs" >&2
+    exit 1
+fi
+id='[a-zA-Z0-9_-]+'
 for name in COURIER_SHIFTS MARKETING_CAMPAIGNS RESTAURANT_CONTRACTS SUPPORT_REFUNDS; do
-    grep -Eq "^${name}_SHEET_ID=['\"]?[a-zA-Z0-9_-]+['\"]?$" "$tmp/sheets.env" ||
-        { echo "Missing or invalid ${name}_SHEET_ID"; exit 1; }
+    if ! grep -Eq "^${name}_SHEET_ID=($id|'$id'|\"$id\")$" "$tmp/sheets.env"; then
+        echo "Missing or invalid ${name}_SHEET_ID" >&2
+        exit 1
+    fi
 done
-test "$(wc -l < "$tmp/sheets.env")" -ge 4
-grep -Ev '^(COURIER_SHIFTS|MARKETING_CAMPAIGNS|RESTAURANT_CONTRACTS|SUPPORT_REFUNDS)_SHEET_ID=|^$' "$tmp/sheets.env" > /dev/null && exit 1
+
 parameter supabase_ca > "$tmp/supabase-ca.crt"
 parameter airflow_key > "$tmp/airflow.p8"
 parameter dbt_key > "$tmp/dbt.p8"
@@ -58,11 +65,11 @@ parameter airflow_passphrase | jq -Rce '{
            role:"CDEBITE_LOADER",private_key_file:"/run/secrets/snowflake_key"}
   }
 }' > "$tmp/connections.json"
-for file in "$tmp"/*; do
-    chmod 400 "$file"
-    chown 50000:0 "$file"
-    mv "$file" "$secrets/"
-done
+
+chmod 400 "$tmp"/*
+chown 50000:0 "$tmp"/*
+mv "$tmp"/* "$secrets/"
+
 compose=(docker compose --env-file "$secrets/sheets.env" -f compose.yaml -f compose.ec2.yaml)
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d
