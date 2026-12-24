@@ -1,37 +1,6 @@
 # Airflow host and default network
-variable "airflow_instance_type" {
-  type    = string
-  default = "m7i-flex.large"
-}
-
 data "aws_vpc" "default" {
   default = true
-}
-
-data "aws_ec2_instance_type_offerings" "airflow" {
-  location_type = "availability-zone"
-
-  filter {
-    name   = "instance-type"
-    values = [var.airflow_instance_type]
-  }
-}
-
-data "aws_subnets" "airflow" {
-  filter {
-    name   = "vpc-id"
-    values = [data.aws_vpc.default.id]
-  }
-
-  filter {
-    name   = "default-for-az"
-    values = ["true"]
-  }
-
-  filter {
-    name   = "availability-zone"
-    values = data.aws_ec2_instance_type_offerings.airflow.locations
-  }
 }
 
 data "aws_ssm_parameter" "airflow_ami" {
@@ -157,8 +126,8 @@ resource "aws_security_group" "airflow" {
 
 resource "aws_instance" "airflow" {
   ami                         = data.aws_ssm_parameter.airflow_ami.value
-  instance_type               = var.airflow_instance_type
-  subnet_id                   = sort(tolist(data.aws_subnets.airflow.ids))[0]
+  instance_type               = "c7i-flex.large"
+  subnet_id                   = "subnet-007bd12d38f286114"
   associate_public_ip_address = true
   vpc_security_group_ids      = [aws_security_group.airflow.id]
   iam_instance_profile        = aws_iam_instance_profile.airflow.name
