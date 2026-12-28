@@ -1,5 +1,7 @@
 # CDEBite Data Engineering Platform
 
+[View the CDEBite project presentation (PDF)](docs/CDEBite.pdf)
+
 CDEBite is a food delivery company operating in Portugal. Orders and payments
 live in PostgreSQL, support teams track refunds in Google Sheets, and the app
 writes events and courier GPS readings to Amazon S3.
